@@ -12,9 +12,9 @@ export async function syncDirectory(db,s){
  const customers=new Map(users.docs.filter(d=>d.data().role==='customer').map(d=>[d.id,d.data()]));
  const jobs=[...customers].map(([id,p])=>[id,p]);
  for(const d of entries.docs) if(!customers.has(d.id)) jobs.push([d.id,null]);
- for(let i=0;i<jobs.length;i+=400){
+ for(let i=0;i<jobs.length;i+=10){
   const b=writeBatch(db);
-  for(const [id,p] of jobs.slice(i,i+400)) {const ref=doc(db,dir,id);if(p)b.set(ref,{displayName:p.displayName});else b.delete(ref);}
+  for(const [id,p] of jobs.slice(i,i+10)) {const ref=doc(db,dir,id);if(p)b.set(ref,{displayName:p.displayName});else b.delete(ref);}
   await b.commit();
  }
  return customers.size;
@@ -29,7 +29,7 @@ export async function lookup(db,s,value,mode){
   const d=await getDocFromServer(doc(db,dir,v));if(d.exists())rows=[{id:d.id,...d.data()}];
  }else{
   // Prefix search is case sensitive; try the supplied spelling and title case.
-  const terms=[...new Set([v,v.replace(/\b\w/g,c=>c.toUpperCase())])];
+  const terms=[...new Set([v,v.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase())])];
   const found=new Map();
   for(const term of terms){
    const result=await getDocsFromServer(query(collection(db,dir),orderBy('displayName'),startAt(term),endAt(term+'\uf8ff'),limit(25)));
