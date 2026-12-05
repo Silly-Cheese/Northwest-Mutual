@@ -1,3 +1,4 @@
+import {assignmentPanel,assignmentHistory,assignPolicy} from './assignments.js';
 import {renderProvider,lookup,memberDetails,syncMember,syncDirectory} from './provider.js';
 import {
   loadExtras, currentPlan as findPlan, renderCatalog,
@@ -214,6 +215,7 @@ function ownerPage() {
     '<div class="stat-number">' + users.length + '</div></div><div class="card stat"><div class="stat-label">Pending requests</div>' +
     '<div class="stat-number">' + pending.length + '</div></div><div class="card stat"><div class="stat-label">Active policies</div>' +
     '<div class="stat-number">' + active.length + '</div></div></div>' +
+    assignmentPanel(state) +
     '<div class="section-heading"><div><h2>Medical insurance policies</h2><p class="muted small">Approve and manage customer requests.</p></div></div>' +
     '<div class="card card-pad"><div class="table-wrap"><table><thead><tr><th>Customer</th><th>Plan</th><th>Status</th>' +
     '<th>Requested</th><th>Actions</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>' +
@@ -294,6 +296,7 @@ onAuthStateChanged(auth, async user => {
   state.planCatalog = [];
   state.claims = [];
   state.editPlanId = null;
+  state.assignmentUid=null; state.assignmentHistory=[];
   state.providerResults = null; state.providerMember = null; state.providerQuery = ''; state.providerMode = 'name';
   state.reportStatus = 'all';
   state.reportQuery = '';
@@ -474,7 +477,16 @@ document.addEventListener('submit', async event => {
   const data = new FormData(form);
   const formType = form.dataset.form;
   try {
-    if (formType === 'provider-search') {
+    if(formType==='assign-select'){
+      if(!state.owner)throw Error('Owner access required.');
+      state.assignmentUid=String(data.get('uid')||'');
+      state.assignmentHistory=await assignmentHistory(db,state.assignmentUid); render();
+    } else if(formType==='assign-save'){
+      await assignPolicy(db,state,data);
+      await loadPolicy(); await loadExtras(state,db); await loadAdmin();
+      state.assignmentHistory=await assignmentHistory(db,state.assignmentUid);
+      notify('Insurance plan assigned and reason recorded.');
+    } else if (formType === 'provider-search') {
       state.providerMember=null; state.providerResults=null;
       state.providerQuery=String(data.get('query')||''); state.providerMode=String(data.get('mode')||'name');
       state.providerResults=await lookup(db,state,state.providerQuery,state.providerMode); render();

@@ -276,6 +276,30 @@ service cloud.firestore {
       allow delete: if isStaff();
     }
 
+    // Immutable owner assignment audit; never exposed to providers.
+    match /policyAssignments/{assignmentId} {
+      allow get, list: if isOwner();
+      allow create: if isOwner()
+        && request.resource.data.keys().hasOnly([
+          'customerUid','fromPlan','fromPlanName','fromStatus','toPlan','toPlanName',
+          'reason','actorUid','actorName','createdAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'customerUid','fromPlan','fromPlanName','fromStatus','toPlan','toPlanName',
+          'reason','actorUid','actorName','createdAt'
+        ])
+        && request.resource.data.customerUid is string
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.reason is string
+        && request.resource.data.reason.size() > 0
+        && request.resource.data.reason.size() <= 500
+        && request.resource.data.createdAt == request.time
+        && activePlan(request.resource.data.toPlan)
+        && getAfter(/databases/$(database)/documents/policies/$(request.resource.data.customerUid)).data.plan == request.resource.data.toPlan
+        && getAfter(/databases/$(database)/documents/policies/$(request.resource.data.customerUid)).data.status == 'active';
+      allow update, delete: if false;
+    }
+
     match /plans/{planId} {
       allow get, list: if signedIn();
       allow create: if isOwner() && validPlanData()
