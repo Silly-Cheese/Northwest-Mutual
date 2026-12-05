@@ -1,3 +1,4 @@
+import {managedCustomerPanel,createManagedCustomer} from './managedCustomers.js';
 import {assignmentPanel,assignmentHistory,assignPolicy} from './assignments.js';
 import {renderProvider,lookup,memberDetails,syncMember,syncDirectory} from './provider.js';
 import {
@@ -215,14 +216,14 @@ function ownerPage() {
     '<div class="stat-number">' + users.length + '</div></div><div class="card stat"><div class="stat-label">Pending requests</div>' +
     '<div class="stat-number">' + pending.length + '</div></div><div class="card stat"><div class="stat-label">Active policies</div>' +
     '<div class="stat-number">' + active.length + '</div></div></div>' +
-    assignmentPanel(state) +
+    managedCustomerPanel(state) + assignmentPanel(state) +
     '<div class="section-heading"><div><h2>Medical insurance policies</h2><p class="muted small">Approve and manage customer requests.</p></div></div>' +
     '<div class="card card-pad"><div class="table-wrap"><table><thead><tr><th>Customer</th><th>Plan</th><th>Status</th>' +
     '<th>Requested</th><th>Actions</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>' +
     '<div class="section-heading"><h2>Customer directory</h2></div>' +
     '<div class="card card-pad"><div class="table-wrap"><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Joined</th></tr></thead><tbody>' +
     (users.length ? users.map(u => '<tr><td><strong>' + esc(u.displayName || 'Customer') +
-    '</strong></td><td>' + esc(u.email || '') + '</td><td>' + esc(u.role || 'customer') +
+    '</strong><div class="muted small">'+esc(u.id)+'</div></td><td>' + esc(u.accountType==='managed'?'No login':u.email || '') + '</td><td>' + esc(u.accountType==='managed'?'Managed customer':u.role || 'customer') +
     '</td><td>' + dateText(u.createdAt) + '</td></tr>').join('') :
     '<tr><td colspan="4" class="muted">No customers found.</td></tr>') +
     '</tbody></table></div></div>';
@@ -477,7 +478,13 @@ document.addEventListener('submit', async event => {
   const data = new FormData(form);
   const formType = form.dataset.form;
   try {
-    if(formType==='assign-select'){
+    if(formType==='managed-create'){
+      const uid=await createManagedCustomer(db,state,data);
+      await loadAdmin();
+      state.assignmentUid=uid;
+      state.assignmentHistory=await assignmentHistory(db,uid);
+      notify('Customer created. Customer number: '+uid);
+    } else if(formType==='assign-select'){
       if(!state.owner)throw Error('Owner access required.');
       state.assignmentUid=String(data.get('uid')||'');
       state.assignmentHistory=await assignmentHistory(db,state.assignmentUid); render();
