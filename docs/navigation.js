@@ -41,6 +41,7 @@ export function navigationGroups(state) {
       ['claims', state.profile?.role === 'provider' ? 'Provider claims' : 'Medical claims','claims']
     ]}
   ];
+  if (isOps(state) || state.profile?.role === 'provider') groups.push({label:'Provider services', items:[['provider-lookup','Customer lookup','account']]});
   if (isOps(state)) groups.push({
     label:'Operations', items:[['staff','Staff Center','staff'],['reports','Reports','reports']]
   });
@@ -96,7 +97,7 @@ export function navigationStart(state) {
        ['reports','Reports','reports'], ['account','Account','account']]
     : state.profile?.role === 'provider'
       ? [['dashboard','Home','dashboard'], ['claims','Claims','claims'],
-         ['plans','Plans','plans'], ['account','Account','account']]
+         ['provider-lookup','Lookup','account'], ['account','Account','account']]
       : [['dashboard','Home','dashboard'], ['plans','Plans','plans'],
          ['claims','Claims','claims'], ['card','Card','card']];
   return '<div class="nw-layout' + (state.navCollapsed ? ' nw-compact' : '') +
