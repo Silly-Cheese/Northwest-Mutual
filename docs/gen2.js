@@ -278,7 +278,7 @@ export function renderStaffCenter(s) {
     (s.owner ? renderStaffManagement(s) : '');
 }
 function renderStaffManagement(s) {
-  const rows = (s.adminUsers || []).filter(u => u.id !== s.user.uid).map(u =>
+  const rows = (s.adminUsers || []).filter(u => u.id !== s.user.uid && u.accountType!=='managed' && !u.id.startsWith('RP-')).map(u =>
     '<tr><td>' + h(u.displayName || 'Member') + '<div class="muted small">' + h(u.email) +
     '</div></td><td>' + h(u.role || 'customer') + '</td><td>' +
     '<form data-form="ex-change-role" class="inline-form">' +
@@ -376,7 +376,7 @@ export async function extraForm(type, data, s, db) {
     if (uid === s.user.uid || !['customer','staff','provider'].includes(role))
       throw new Error('Invalid account role.');
     const target = s.adminUsers.find(u => u.id === uid);
-    if (!target || target.role === 'owner') throw new Error('Account not eligible for role change.');
+    if (!target || target.role === 'owner' || target.accountType==='managed' || uid.startsWith('RP-')) throw new Error('Account not eligible for role change.');
     const batch=writeBatch(db);
     batch.update(doc(db,'users',uid),{role,updatedAt:serverTimestamp()});
     if(role==='customer') batch.set(doc(db,'providerDirectory',uid),{displayName:target.displayName});
