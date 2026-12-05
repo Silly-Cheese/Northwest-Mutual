@@ -1,5 +1,5 @@
 import {
-  collection, doc, getDoc, getDocs, addDoc, setDoc, updateDoc, query, where, serverTimestamp
+  collection, doc, getDoc, getDocs, addDoc, setDoc, updateDoc, query, where, serverTimestamp, writeBatch
 } from 'https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js';
 import { loadPlanChanges, renderPlanChangePanel, renderPlanChangeStaff } from './planChanges.js';
 
@@ -168,7 +168,7 @@ export function renderClaims(s) {
   const visible = s.claims || [];
   const heading = isProvider ? 'Provider Claim Portal' : 'Medical Claims';
   const userHelp = isProvider
-    ? 'Enter the fictional patient member ID supplied by the customer. Providers cannot browse customer account records.'
+    ? 'Enter a fictional patient member ID, or find it using Customer lookup in Provider services.'
     : 'Submit your own fictional medical expenses for coverage review. You need an active policy.';
   const field = isProvider
     ? '<div class="field"><label class="label">Patient Member ID</label>' +
@@ -377,7 +377,11 @@ export async function extraForm(type, data, s, db) {
       throw new Error('Invalid account role.');
     const target = s.adminUsers.find(u => u.id === uid);
     if (!target || target.role === 'owner') throw new Error('Account not eligible for role change.');
-    await updateDoc(doc(db, 'users', uid), { role, updatedAt:serverTimestamp() });
+    const batch=writeBatch(db);
+    batch.update(doc(db,'users',uid),{role,updatedAt:serverTimestamp()});
+    if(role==='customer') batch.set(doc(db,'providerDirectory',uid),{displayName:target.displayName});
+    else batch.delete(doc(db,'providerDirectory',uid));
+    await batch.commit();
     return { message:'Account role changed to ' + role + '.' };
   }
   if (type === 'ex-submit-claim') {
