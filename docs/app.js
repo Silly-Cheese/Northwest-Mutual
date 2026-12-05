@@ -1,3 +1,4 @@
+import {renderProvider,lookup,memberDetails,syncMember,syncDirectory} from './provider.js';
 import {
   loadExtras, currentPlan as findPlan, renderCatalog,
   renderPlanManager, renderClaims, renderStaffCenter,
@@ -228,7 +229,8 @@ function render() {
   if (state.loading) { root.innerHTML = boot(); return; }
   if (!state.user) { root.innerHTML = authPage(); return; }
   let page = '';
-  if (state.tab === 'plans') page = renderCatalog(state);
+  if (state.tab === 'provider-lookup' && (state.owner || ['staff','provider'].includes(state.profile?.role))) page = renderProvider(state);
+  else if (state.tab === 'plans') page = renderCatalog(state);
   else if (state.tab === 'claims') page = renderClaims(state);
   else if (state.tab === 'card') page = renderInsuranceCard(state, findPlan);
   else if (state.tab === 'reports' && (state.owner || state.profile?.role === 'staff'))
@@ -262,6 +264,7 @@ async function ensureProfile(user) {
   });
   const snap = await getDoc(ref);
   state.profile = snap.exists() ? snap.data() : null;
+  if(state.profile?.role==='customer') await syncMember(db,user.uid,state.profile).catch(error=>console.warn('Directory sync:',error.code));
 }
 
 async function loadPolicy() {
@@ -291,6 +294,7 @@ onAuthStateChanged(auth, async user => {
   state.planCatalog = [];
   state.claims = [];
   state.editPlanId = null;
+  state.providerResults = null; state.providerMember = null; state.providerQuery = ''; state.providerMode = 'name';
   state.reportStatus = 'all';
   state.reportQuery = '';
   state.planChange = null;
@@ -370,7 +374,18 @@ document.addEventListener('click', async event => {
 
   state.busy = true;
   try {
-    if (action === 'logout') {
+    if (action === 'provider-open') {
+      state.providerMember = await memberDetails(db,state,button.dataset.uid); render();
+    } else if (action === 'provider-sync') {
+      const count=await syncDirectory(db,state); notify('Directory synchronized: '+count+' customers.');
+    } else if (action === 'provider-copy') {
+      await navigator.clipboard.writeText(state.providerMember.id); notify('Customer number copied.');
+    } else if (action === 'provider-claim') {
+      const member=await memberDetails(db,state,state.providerMember.id);
+      if(state.profile?.role!=='provider'||member.policy?.status!=='active') throw Error('Active coverage and provider access required.');
+      state.tab='claims'; render();
+      const input=root.querySelector('input[name="customerUid"]'); if(input){input.value=member.id;input.focus();}
+    } else if (action === 'logout') {
       await signOut(auth);
       state.mode = 'login';
     } else if (action === 'choose-plan') {
@@ -432,12 +447,15 @@ document.addEventListener('click', async event => {
       const claims = await getIdTokenResult(auth.currentUser, true);
       state.owner = claims.claims.owner === true;
       await ensureProfile(auth.currentUser);
+      state.providerMember=null; state.providerResults=null;
+      if(!canNavigate(state,state.tab)) state.tab='dashboard';
       await loadPolicy();
       await loadExtras(state, db);
       if (state.owner || state.profile?.role === 'staff') await loadAdmin();
       notify(state.owner ? 'Owner access is enabled.' : 'Account access refreshed.');
     }
   } catch (error) {
+    if(action.startsWith('provider-')) state.providerMember=null;
     const message = action.startsWith('pc-') && error?.code === 'permission-denied'
       ? 'Plan change blocked by Firestore permissions. The owner must deploy the updated rules, then refresh.'
       : errorMessage(error);
@@ -456,7 +474,11 @@ document.addEventListener('submit', async event => {
   const data = new FormData(form);
   const formType = form.dataset.form;
   try {
-    if (formType === 'login') {
+    if (formType === 'provider-search') {
+      state.providerMember=null; state.providerResults=null;
+      state.providerQuery=String(data.get('query')||''); state.providerMode=String(data.get('mode')||'name');
+      state.providerResults=await lookup(db,state,state.providerQuery,state.providerMode); render();
+    } else if (formType === 'login') {
       await signInWithEmailAndPassword(auth,
         String(data.get('email') || '').trim(), String(data.get('password') || ''));
     } else if (formType === 'register') {
@@ -472,6 +494,7 @@ document.addEventListener('submit', async event => {
         displayName: name, updatedAt: serverTimestamp()
       });
       state.profile.displayName = name;
+      await syncMember(db,result.user.uid,state.profile).catch(error=>console.warn('Directory sync:',error.code));
       notify('Account created! Select a plan to request medical insurance.');
     } else if (formType === 'reset') {
       await sendPasswordResetEmail(auth, String(data.get('email') || '').trim());
@@ -499,6 +522,7 @@ document.addEventListener('submit', async event => {
         displayName: name, updatedAt: serverTimestamp()
       });
       state.profile = { ...(state.profile || {}), displayName: name };
+      await syncMember(db,state.user.uid,state.profile).catch(error=>console.warn('Directory sync:',error.code));
       notify('Profile updated successfully.');
     }
   } catch (error) {
