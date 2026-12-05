@@ -447,12 +447,15 @@ document.addEventListener('click', async event => {
       const claims = await getIdTokenResult(auth.currentUser, true);
       state.owner = claims.claims.owner === true;
       await ensureProfile(auth.currentUser);
+      state.providerMember=null; state.providerResults=null;
+      if(!canNavigate(state,state.tab)) state.tab='dashboard';
       await loadPolicy();
       await loadExtras(state, db);
       if (state.owner || state.profile?.role === 'staff') await loadAdmin();
       notify(state.owner ? 'Owner access is enabled.' : 'Account access refreshed.');
     }
   } catch (error) {
+    if(action.startsWith('provider-')) state.providerMember=null;
     const message = action.startsWith('pc-') && error?.code === 'permission-denied'
       ? 'Plan change blocked by Firestore permissions. The owner must deploy the updated rules, then refresh.'
       : errorMessage(error);
