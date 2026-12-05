@@ -263,6 +263,19 @@ service cloud.firestore {
       allow delete: if isOwner();
     }
 
+    // Fictional RP directory: no login email or private account fields.
+    match /providerDirectory/{uid} {
+      allow get: if isStaff() || isProvider() || isSelf(uid);
+      allow list: if isStaff() || (isProvider() && request.query.limit <= 25);
+      allow create, update: if (isStaff() || isSelf(uid))
+        && request.resource.data.keys().hasOnly(['displayName'])
+        && request.resource.data.displayName is string
+        && getAfter(/databases/$(database)/documents/users/$(uid)).data.role == 'customer'
+        && request.resource.data.displayName ==
+          getAfter(/databases/$(database)/documents/users/$(uid)).data.displayName;
+      allow delete: if isStaff();
+    }
+
     match /plans/{planId} {
       allow get, list: if signedIn();
       allow create: if isOwner() && validPlanData()
