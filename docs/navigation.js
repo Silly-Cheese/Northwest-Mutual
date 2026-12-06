@@ -41,6 +41,7 @@ export function navigationGroups(state) {
       ['claims', state.profile?.role === 'provider' ? 'Provider claims' : 'Medical claims','claims']
     ]}
   ];
+  if(state.profile?.role==='provider'&&!state.owner){groups[0].items=[['dashboard','Provider workspace','dashboard']];groups[1]={label:'Claims',items:[['claims','Provider claims','claims']]};}
   if (isOps(state) || state.profile?.role === 'provider') groups.push({label:'Provider services', items:[['provider-lookup','Customer lookup','account']]});
   if (isOps(state)) groups.push({
     label:'Operations', items:[['staff','Staff Center','staff'],['reports','Reports','reports']]
