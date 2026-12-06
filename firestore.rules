@@ -2,7 +2,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() {
-      return request.auth != null;
+      return request.auth != null && !exists(/databases/$(database)/documents/removedAccounts/$(request.auth.uid));
     }
     function isSelf(uid) {
       return signedIn() && request.auth.uid == uid && !uid.matches('^RP-.*$');
@@ -43,7 +43,8 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/plans/$(planId)).data.active == true;
     }
     function activePolicy(uid) {
-      return exists(/databases/$(database)/documents/policies/$(uid))
+      return !exists(/databases/$(database)/documents/removedAccounts/$(uid))
+        && exists(/databases/$(database)/documents/policies/$(uid))
         && get(/databases/$(database)/documents/policies/$(uid)).data.status == 'active';
     }
     function validCustomerPolicy(uid) {
@@ -262,6 +263,20 @@ service cloud.firestore {
         && request.resource.data.updatedAt == request.time;
     }
 
+    match /removedAccounts/{uid} {
+      allow get: if isOwner() || (request.auth != null && request.auth.uid == uid);
+      allow list: if isOwner() || isStaff();
+      allow create: if isOwner() && uid != request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid','displayName','role','reason','removedBy','removedAt'])
+        && request.resource.data.uid == uid
+        && request.resource.data.removedBy == request.auth.uid
+        && request.resource.data.removedAt == request.time
+        && request.resource.data.reason is string
+        && request.resource.data.reason.size() > 0
+        && request.resource.data.reason.size() <= 240;
+      allow update, delete: if false;
+    }
+
     match /users/{uid} {
       allow get: if isSelf(uid) || isStaff();
       allow list: if isStaff();
@@ -280,6 +295,7 @@ service cloud.firestore {
       allow get: if isStaff() || isProvider() || isSelf(uid);
       allow list: if isStaff() || (isProvider() && request.query.limit <= 25);
       allow create, update: if (isStaff() || isSelf(uid))
+        && !existsAfter(/databases/$(database)/documents/removedAccounts/$(uid))
         && request.resource.data.keys().hasOnly(['displayName'])
         && request.resource.data.displayName is string
         && getAfter(/databases/$(database)/documents/users/$(uid)).data.role == 'customer'
@@ -325,11 +341,12 @@ service cloud.firestore {
     match /policies/{uid} {
       // Approved providers may verify a specific member's coverage using their
       // patient-supplied Member ID, but cannot browse/list policies.
-      allow get: if isSelf(uid) || isStaff() || isProvider();
+      allow get: if isSelf(uid) || isStaff() || (isProvider() && !exists(/databases/$(database)/documents/removedAccounts/$(uid)));
       allow list: if isStaff();
-      allow create: if isOwner() || (isSelf(uid) && validCustomerPolicy(uid));
-      allow update: if isOwner()
+      allow create: if !existsAfter(/databases/$(database)/documents/removedAccounts/$(uid)) && (isOwner() || (isSelf(uid) && validCustomerPolicy(uid)));
+      allow update: if (isOwner() && (!existsAfter(/databases/$(database)/documents/removedAccounts/$(uid)) || request.resource.data.status == 'cancelled'))
         || (isStaff()
+          && !existsAfter(/databases/$(database)/documents/removedAccounts/$(uid))
           && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['status','updatedAt'])
           && request.resource.data.status in ['pending','active','suspended','cancelled']

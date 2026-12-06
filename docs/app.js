@@ -1,3 +1,4 @@
+import {removalPanel,removeAccount} from './accountRemoval.js';
 import {managedCustomerPanel,createManagedCustomer} from './managedCustomers.js';
 import {assignmentPanel,assignmentHistory,assignPolicy} from './assignments.js';
 import {renderProvider,lookup,memberDetails,syncMember,syncDirectory} from './provider.js';
@@ -166,7 +167,7 @@ function setSidebarCollapsed(collapsed) {
 try { state.navCollapsed = localStorage.getItem('nw-sidebar-collapsed') === 'true'; } catch (_) {}
 
 function dashboardPage() {
-  return renderDashboard(state, findPlan);
+  return state.profile?.role==='provider'?renderProvider(state):renderDashboard(state, findPlan);
 }
 
 function accountPage() {
@@ -216,15 +217,15 @@ function ownerPage() {
     '<div class="stat-number">' + users.length + '</div></div><div class="card stat"><div class="stat-label">Pending requests</div>' +
     '<div class="stat-number">' + pending.length + '</div></div><div class="card stat"><div class="stat-label">Active policies</div>' +
     '<div class="stat-number">' + active.length + '</div></div></div>' +
-    managedCustomerPanel(state) + assignmentPanel(state) +
+    managedCustomerPanel(state) + assignmentPanel(state) + removalPanel(state) +
     '<div class="section-heading"><div><h2>Medical insurance policies</h2><p class="muted small">Approve and manage customer requests.</p></div></div>' +
     '<div class="card card-pad"><div class="table-wrap"><table><thead><tr><th>Customer</th><th>Plan</th><th>Status</th>' +
     '<th>Requested</th><th>Actions</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>' +
     '<div class="section-heading"><h2>Customer directory</h2></div>' +
-    '<div class="card card-pad"><div class="table-wrap"><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Joined</th></tr></thead><tbody>' +
+    '<div class="card card-pad"><div class="table-wrap"><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Joined</th><th>Actions</th></tr></thead><tbody>' +
     (users.length ? users.map(u => '<tr><td><strong>' + esc(u.displayName || 'Customer') +
     '</strong><div class="muted small">'+esc(u.id)+'</div></td><td>' + esc(u.accountType==='managed'?'No login':u.email || '') + '</td><td>' + esc(u.accountType==='managed'?'Managed customer':u.role || 'customer') +
-    '</td><td>' + dateText(u.createdAt) + '</td></tr>').join('') :
+    '</td><td>' + dateText(u.createdAt) + '</td><td>'+(u.id!==state.user.uid?'<button class="btn btn-danger btn-small" data-action="remove-select" data-uid="'+esc(u.id)+'">Remove</button>':'Protected')+'</td></tr>').join('') :
     '<tr><td colspan="4" class="muted">No customers found.</td></tr>') +
     '</tbody></table></div></div>';
 }
@@ -254,6 +255,7 @@ function render() {
 }
 
 async function ensureProfile(user) {
+  if((await getDoc(doc(db,'removedAccounts',user.uid))).exists()){await signOut(auth);throw Error('This account has been removed.');}
   const ref = doc(db, 'users', user.uid);
   await runTransaction(db, async tx => {
     const current = await tx.get(ref);
@@ -278,11 +280,12 @@ async function loadPolicy() {
 
 async function loadAdmin() {
   if (!state.owner && state.profile?.role !== 'staff') return;
-  const [userDocs, policyDocs] = await Promise.all([
-    getDocs(collection(db, 'users')), getDocs(collection(db, 'policies'))
+  const [userDocs, policyDocs, removed] = await Promise.all([
+    getDocs(collection(db, 'users')), getDocs(collection(db, 'policies')), getDocs(collection(db,'removedAccounts'))
   ]);
-  state.adminUsers = userDocs.docs.map(d => ({ id: d.id, ...d.data() }));
-  state.adminPolicies = policyDocs.docs.map(d => ({ id: d.id, ...d.data() }));
+  const blocked=new Set(removed.docs.map(d=>d.id));
+  state.adminUsers = userDocs.docs.filter(d=>!blocked.has(d.id)).map(d => ({ id: d.id, ...d.data() }));
+  state.adminPolicies = policyDocs.docs.filter(d=>!blocked.has(d.id)).map(d => ({ id: d.id, ...d.data() }));
   state.adminPolicies.sort((a, b) => (a.status === 'pending' ? -1 : 0) - (b.status === 'pending' ? -1 : 0));
 }
 
@@ -297,7 +300,7 @@ onAuthStateChanged(auth, async user => {
   state.planCatalog = [];
   state.claims = [];
   state.editPlanId = null;
-  state.assignmentUid=null; state.assignmentHistory=[];
+  state.removeUid=null; state.assignmentUid=null; state.assignmentHistory=[];
   state.providerResults = null; state.providerMember = null; state.providerQuery = ''; state.providerMode = 'name';
   state.reportStatus = 'all';
   state.reportQuery = '';
@@ -378,7 +381,9 @@ document.addEventListener('click', async event => {
 
   state.busy = true;
   try {
-    if (action === 'provider-open') {
+    if(action==='remove-select'){if(!state.owner)throw Error('Owner access required.');state.removeUid=button.dataset.uid;render();root.querySelector('[data-form="remove-account"]')?.scrollIntoView({block:'center'});
+    } else if(action==='remove-cancel'){state.removeUid=null;render();
+    } else if (action === 'provider-open') {
       state.providerMember = await memberDetails(db,state,button.dataset.uid); render();
     } else if (action === 'provider-sync') {
       const count=await syncDirectory(db,state); notify('Directory synchronized: '+count+' customers.');
@@ -478,7 +483,8 @@ document.addEventListener('submit', async event => {
   const data = new FormData(form);
   const formType = form.dataset.form;
   try {
-    if(formType==='managed-create'){
+    if(formType==='remove-account'){await removeAccount(db,state,data);state.removeUid=null;state.assignmentUid=null;state.assignmentHistory=[];state.providerMember=null;state.providerResults=null;await loadAdmin();await loadExtras(state,db);notify('Account removed. Historical claims retained.');
+    } else if(formType==='managed-create'){
       const uid=await createManagedCustomer(db,state,data);
       await loadAdmin();
       state.assignmentUid=uid;
