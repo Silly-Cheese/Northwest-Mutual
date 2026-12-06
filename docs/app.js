@@ -2,7 +2,7 @@ import {renderPlanImport,validatePlans,publishPlans} from './planImport.js?v=4.6
 import {removalPanel,removeAccount} from './accountRemoval.js';
 import {managedCustomerPanel,createManagedCustomer} from './managedCustomers.js';
 import {assignmentPanel,assignmentHistory,assignPolicy} from './assignments.js';
-import {renderProvider,lookup,memberDetails,syncMember,syncDirectory} from './provider.js';
+import {renderProvider,lookup,memberDetails,syncMember,syncDirectory} from './provider.js?v=4.7.0';
 import {
   loadExtras, currentPlan as findPlan, renderCatalog,
   renderPlanManager, renderClaims, renderStaffCenter,
@@ -387,6 +387,7 @@ document.addEventListener('click', async event => {
     } else if(action==='remove-cancel'){state.removeUid=null;render();
     } else if (action === 'provider-open') {
       state.providerMember = await memberDetails(db,state,button.dataset.uid); render();
+      root.querySelector('#pv-member-profile')?.focus({preventScroll:true});root.querySelector('#pv-member-profile')?.scrollIntoView({block:'start'});
     } else if (action === 'provider-sync') {
       const count=await syncDirectory(db,state); notify('Directory synchronized: '+count+' customers.');
     } else if (action === 'provider-copy') {
