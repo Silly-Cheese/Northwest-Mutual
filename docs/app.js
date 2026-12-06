@@ -1,3 +1,4 @@
+import {renderPlanImport,validatePlans,publishPlans} from './planImport.js';
 import {removalPanel,removeAccount} from './accountRemoval.js';
 import {managedCustomerPanel,createManagedCustomer} from './managedCustomers.js';
 import {assignmentPanel,assignmentHistory,assignPolicy} from './assignments.js';
@@ -240,7 +241,7 @@ function render() {
   else if (state.tab === 'reports' && (state.owner || state.profile?.role === 'staff'))
     page = renderReports(state, findPlan);
   else if (state.tab === 'staff' && (state.owner || state.profile?.role === 'staff')) page = renderStaffCenter(state);
-  else if (state.tab === 'manage-plans' && state.owner) page = renderPlanManager(state);
+  else if (state.tab === 'manage-plans' && state.owner) page = renderPlanManager(state) + renderPlanImport(state);
   else if (state.tab === 'account') page = accountPage() +
     '<div class="card card-pad" style="margin-top:17px"><h3>Your Member ID</h3>' +
     '<p class="muted small">Give this fictional Member ID to an authorized medical provider so they can submit an RP claim on your behalf.</p>' +
@@ -300,6 +301,7 @@ onAuthStateChanged(auth, async user => {
   state.planCatalog = [];
   state.claims = [];
   state.editPlanId = null;
+  state.planImportRows=[];state.planImportSource='';
   state.removeUid=null; state.assignmentUid=null; state.assignmentHistory=[];
   state.providerResults = null; state.providerMember = null; state.providerQuery = ''; state.providerMode = 'name';
   state.reportStatus = 'all';
@@ -483,6 +485,17 @@ document.addEventListener('submit', async event => {
   const data = new FormData(form);
   const formType = form.dataset.form;
   try {
+    if(formType==='plan-import-preview'){
+      if(!state.owner)throw Error('Owner access required.');
+      const file=data.get('file');state.planImportRows=[];
+      if(file?.size>500000)throw Error('CSV exceeds 500 KB.');
+      state.planImportSource=file?.size?await file.text():String(data.get('source')||'');
+      state.planImportRows=validatePlans(state.planImportSource,state.planCatalog);render();return;
+    }
+    if(formType==='plan-import-publish'){
+      if(!state.owner||data.get('confirm')!=='on'||!state.planImportRows?.some(r=>!r.error.length))throw Error('Validate and confirm the import first.');
+      const count=await publishPlans(db,state);state.planImportRows=[];state.planImportSource='';await loadExtras(state,db);notify(count+' insurance plans imported.');return;
+    }
     if(formType==='remove-account'){await removeAccount(db,state,data);state.removeUid=null;state.assignmentUid=null;state.assignmentHistory=[];state.providerMember=null;state.providerResults=null;await loadAdmin();await loadExtras(state,db);notify('Account removed. Historical claims retained.');
     } else if(formType==='managed-create'){
       const uid=await createManagedCustomer(db,state,data);
