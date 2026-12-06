@@ -341,11 +341,12 @@ service cloud.firestore {
     match /policies/{uid} {
       // Approved providers may verify a specific member's coverage using their
       // patient-supplied Member ID, but cannot browse/list policies.
-      allow get: if isSelf(uid) || isStaff() || isProvider();
+      allow get: if isSelf(uid) || isStaff() || (isProvider() && !exists(/databases/$(database)/documents/removedAccounts/$(uid)));
       allow list: if isStaff();
-      allow create: if isOwner() || (isSelf(uid) && validCustomerPolicy(uid));
-      allow update: if isOwner()
+      allow create: if !existsAfter(/databases/$(database)/documents/removedAccounts/$(uid)) && (isOwner() || (isSelf(uid) && validCustomerPolicy(uid)));
+      allow update: if (isOwner() && (!existsAfter(/databases/$(database)/documents/removedAccounts/$(uid)) || request.resource.data.status == 'cancelled'))
         || (isStaff()
+          && !existsAfter(/databases/$(database)/documents/removedAccounts/$(uid))
           && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['status','updatedAt'])
           && request.resource.data.status in ['pending','active','suspended','cancelled']
