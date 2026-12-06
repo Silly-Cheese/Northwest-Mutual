@@ -1,4 +1,4 @@
-import {renderPlanImport,validatePlans,publishPlans} from './planImport.js';
+import {renderPlanImport,validatePlans,publishPlans} from './planImport.js?v=4.6.1';
 import {removalPanel,removeAccount} from './accountRemoval.js';
 import {managedCustomerPanel,createManagedCustomer} from './managedCustomers.js';
 import {assignmentPanel,assignmentHistory,assignPolicy} from './assignments.js';
@@ -241,7 +241,7 @@ function render() {
   else if (state.tab === 'reports' && (state.owner || state.profile?.role === 'staff'))
     page = renderReports(state, findPlan);
   else if (state.tab === 'staff' && (state.owner || state.profile?.role === 'staff')) page = renderStaffCenter(state);
-  else if (state.tab === 'manage-plans' && state.owner) page = renderPlanManager(state) + renderPlanImport(state);
+  else if (state.tab === 'manage-plans' && state.owner) page = renderPlanImport(state) + renderPlanManager(state);
   else if (state.tab === 'account') page = accountPage() +
     '<div class="card card-pad" style="margin-top:17px"><h3>Your Member ID</h3>' +
     '<p class="muted small">Give this fictional Member ID to an authorized medical provider so they can submit an RP claim on your behalf.</p>' +
