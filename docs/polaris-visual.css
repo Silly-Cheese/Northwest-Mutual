@@ -1,0 +1,69 @@
+/* Project Polaris G2 — insurance visual system, after legacy styles. */
+:root{--polaris-navy:#12263b;--polaris-gold:#b69a60;--polaris-canvas:#f4f5f7;--polaris-ink:#20364a;--polaris-muted:#506274;--polaris-line:#d7dee5}
+@media screen{
+body{background:var(--polaris-canvas);color:var(--polaris-ink);font-size:14px}
+h1,h2,h3,h4{letter-spacing:-.025em}
+.nw-layout{background:var(--polaris-canvas)}
+.nw-sidebar{background:#12263b;border-color:#33475a;box-shadow:none}
+.nw-sidebar-top{border-bottom-color:#ffffff22}
+.nw-logo,.nw-mobile-mark,.brand-symbol{background:#d7bd82;color:#12263b;border-radius:8px;box-shadow:none}
+.nw-wordmark-copy small,.nw-nav-caption{color:#b4c3d2}
+.nw-link{border-radius:7px;color:#d5dfe8;font-weight:600}
+.nw-link.nw-current{background:#2b4054;border-color:#536375;box-shadow:none}
+.nw-link.nw-current:before{background:#d7bd82}
+.nw-link-count{background:#f1e8d5;color:#514022;border-radius:5px}
+.nw-page-header{background:#fff;border-color:var(--polaris-line);backdrop-filter:none}
+.nw-breadcrumb strong,.brand,.nw-user-button{color:var(--polaris-navy)}
+.nw-breadcrumb>span:first-child,.nw-user-text small{color:var(--polaris-muted)}
+.nw-avatar,.nw-role-chip{background:#f0ece3;color:#574724;border-color:#ded2b6;border-radius:8px}
+.nw-policy-indicator{border-radius:7px}
+.nw-layout .section-heading{margin-top:24px;gap:14px}
+.nw-layout .section-heading h2{font-size:1.35rem}
+.card,.dash-panel,.dash-metric,.pv-match{border-color:var(--polaris-line);border-radius:10px;box-shadow:0 2px 9px #12263b08}
+.card-pad,.plan{padding:clamp(15px,2vw,24px)}
+.dash-hero,.hero-banner{background:#12263b;border:1px solid #32495e;border-radius:12px;box-shadow:none;padding:clamp(20px,3vw,30px);min-height:0}
+.dash-hero:before,.dash-hero:after,.hero-banner:after{display:none}
+.dash-eyebrow,.hero-banner .eyebrow{color:#e6cd94}
+.dash-hero-aside{border-radius:9px;background:#ffffff0b}
+.dash-aside-mark{color:#e6cd94;border-radius:10px}
+.dash-hero h1{font-size:clamp(1.5rem,2.4vw,2.1rem)}
+.dash-hero .btn-primary{background:#e4cc98;color:#12263b;box-shadow:none}
+.dash-hero .btn-primary:hover{background:#f0ddb4}
+.dash-metric{min-height:110px;padding:16px;gap:7px}
+.dash-metric-label,.dash-metric-caption,.dash-section-heading p,.dash-claim-meta,.muted,.form-help{color:var(--polaris-muted)}
+.dash-metric-value,.stat-number,.plan-price,.pv-benefits strong{color:#12263b;font-variant-numeric:tabular-nums;letter-spacing:-.035em}
+.dash-cover-header,.pv-member-head{background:#f3f5f7;border-color:var(--polaris-line);border-radius:8px}
+.dash-claim-icon,.dash-empty-symbol,.pv-avatar{background:#ede8dc;color:#594b2f;border-radius:8px}
+.dash-text-link{color:#215477}
+.btn{border-radius:7px;font-weight:700}
+.btn:hover:not(:disabled){transform:none}
+.btn-primary{background:#203d59;color:#fff;box-shadow:none}
+.btn-primary:hover{background:#142c44}
+.btn-secondary{background:#eaf0f4;color:#203d59}
+.btn-outline{border-color:#b9c6d1;color:#203d59}
+.input{border-radius:7px;border-color:#b9c6d1}
+.input:focus{border-color:#426782;box-shadow:0 0 0 3px #42678220}
+.label{color:#30465b;font-weight:700}
+.table-wrap{border-radius:8px}
+.table-wrap table{font-variant-numeric:tabular-nums}
+.table-wrap th{background:#edf1f4;color:#40566a;font-weight:700}
+.table-wrap td{border-bottom-color:#dfe5ea}
+.table-wrap tbody tr:hover{background:#f4f6f8}
+.plan.featured{border-color:#92763e;box-shadow:none}
+.pv-match.pv-selected{background:#f7f4ed;border-color:#b69a60;box-shadow:inset 3px 0 #b69a60}
+.pv-benefits>div{border-radius:8px;border-color:var(--polaris-line)}
+.pv-coverage-track progress{accent-color:#203d59}
+.auth-left{background:#12263b}
+.auth-story .eyebrow{color:#e6cd94!important}
+.auth-story h1{font-size:clamp(2rem,4vw,3.4rem)}
+.auth-story p{color:#d7e0e9}
+.auth-right{background:#f4f5f7}
+.auth-form{border-radius:12px}
+.auth-switch{border-radius:8px}
+.auth-switch button{border-radius:6px}
+.boot{color:#20364a}
+#app :is(button,a,input,select,textarea):focus-visible{outline:2px solid #426782;outline-offset:2px}
+.nw-sidebar :is(button,a):focus-visible{outline-color:#e4cc98!important}
+@media(max-width:700px){.dash-hero,.hero-banner{padding:18px}.dash-metric{padding:13px;min-height:96px}.card-pad,.plan,.dash-panel{padding:16px}.nw-page-header{gap:8px}.pv-member-head{padding:16px}}
+}
+@media(prefers-reduced-motion:reduce){#app *{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important}}
